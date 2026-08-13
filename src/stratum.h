@@ -12,7 +12,10 @@
 #define COINBASE_SIZE 100
 #define COINBASE2_SIZE 128
 
-#define BUFFER_JSON_DOC 4096
+// Pool notify payloads can exceed 7 KiB when coinbase transactions contain
+// many outputs. ArduinoJson also needs space for its parsed string copies and
+// metadata, so leave enough headroom for those legitimate jobs.
+#define BUFFER_JSON_DOC (12 * 1024)
 #define BUFFER 1024
 
 typedef struct {
@@ -47,7 +50,7 @@ typedef enum {
 
 unsigned long getNextId(unsigned long id);
 bool verifyPayload (String* line);
-bool checkError(const StaticJsonDocument<BUFFER_JSON_DOC> doc);
+bool checkError(const StaticJsonDocument<BUFFER_JSON_DOC>& doc);
 
 //Method Mining.subscribe
 mining_subscribe init_mining_subscribe(void);

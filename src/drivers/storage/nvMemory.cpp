@@ -47,9 +47,8 @@ bool nvMemory::saveConfig(TSettings* Settings)
             return false;
         }
 
-        // Serialize JSON data to write to file
-        serializeJsonPretty(json, Serial);
-        Serial.print('\n');
+        // Serialize JSON data only to the private on-device file. Do not echo
+        // wallet, pool password, or other configuration values over serial.
         if (serializeJson(json, configFile) == 0)
         {
             // Error writing file
@@ -86,8 +85,6 @@ bool nvMemory::loadConfig(TSettings* Settings)
                 StaticJsonDocument<512> json;
                 DeserializationError error = deserializeJson(json, configFile);
                 configFile.close();
-                serializeJsonPretty(json, Serial);
-                Serial.print('\n');
                 if (!error)
                 {
                     Settings->PoolAddress = json[JSON_SPIFFS_KEY_POOLURL] | Settings->PoolAddress;

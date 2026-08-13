@@ -33,7 +33,7 @@ bool verifyPayload (String* line){
   
 }
 
-bool checkError(const StaticJsonDocument<BUFFER_JSON_DOC> doc) {
+bool checkError(const StaticJsonDocument<BUFFER_JSON_DOC>& doc) {
   
   if (!doc.containsKey("error")) return false;
   
@@ -141,11 +141,20 @@ bool tx_mining_auth(WiFiClient& client, const char * user, const char * pass)
 stratum_method parse_mining_method(String line)
 {
     if(!verifyPayload(&line)) return STRATUM_PARSE_ERROR;
-    Serial.print("  Receiving: "); Serial.println(line);
+    if (line.indexOf("\"method\":\"mining.notify\"") >= 0) {
+      Serial.printf("  Receiving: mining.notify (%u bytes)\n", line.length());
+    } else {
+      Serial.print("  Receiving: "); Serial.println(line);
+    }
     
     DeserializationError error = deserializeJson(doc, line);
 
-    if (error || checkError(doc)) return STRATUM_PARSE_ERROR;
+    if (error) {
+      Serial.printf("  Stratum JSON parse error: %s (%u bytes, capacity %u)\n",
+                    error.c_str(), line.length(), (unsigned)doc.capacity());
+      return STRATUM_PARSE_ERROR;
+    }
+    if (checkError(doc)) return STRATUM_PARSE_ERROR;
 
     if (!doc.containsKey("method")) {
       // "error":null means success
@@ -172,7 +181,11 @@ bool parse_mining_notify(String line, mining_job& mJob)
    
     DeserializationError error = deserializeJson(doc, line);
 
-    if (error) return false;
+    if (error) {
+      Serial.printf("  Mining notify parse error: %s (%u bytes, capacity %u)\n",
+                    error.c_str(), line.length(), (unsigned)doc.capacity());
+      return false;
+    }
     if (!doc.containsKey("params")) return false;
 
     mJob.job_id = String((const char*) doc["params"][0]);

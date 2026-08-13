@@ -106,8 +106,6 @@ bool SDCard::loadConfigFile(TSettings* Settings)
                 Serial.println("SDCard: Loading config file");
                 if (!error)
                 {
-                    serializeJsonPretty(json, Serial);
-                    Serial.print('\n');    
                     if (json.containsKey(JSON_KEY_SSID)) {                
                         Settings->WifiSSID = json[JSON_KEY_SSID] | Settings->WifiSSID;
                     }
@@ -133,8 +131,7 @@ bool SDCard::loadConfigFile(TSettings* Settings)
                     } else {
                         Settings->Brightness = 250;
                     }
-                    // Serial.printf("Carteira Lida SD:%s\n", Settings.BtcWallet);       
-                    Serial.printf("Carteira Lida SDs:%s\n", Settings->BtcWallet);                       
+                    Serial.println("SDCard: Configuration loaded");
                     return true;
                 }
                 else
