@@ -105,6 +105,17 @@ void resetToFirstScreen()
   currentDisplayDriver->current_cyclic_screen = 0;
 }
 
+// Switches to the previous cyclic screen without drawing it
+void switchToPreviousScreen()
+{
+  const int count = currentDisplayDriver->num_cyclic_screens;
+  if (count > 0)
+  {
+    currentDisplayDriver->current_cyclic_screen =
+        (currentDisplayDriver->current_cyclic_screen + count - 1) % count;
+  }
+}
+
 // Switches to the next cyclic screen without drawing it
 void switchToNextScreen()
 {

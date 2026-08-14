@@ -34,7 +34,7 @@ SDCard::SDCard(int ID):cardInitialized_(false),cardBusy_(false)
     }
     iSD_ = &SD;
 #endif // interface type
-#ifndef SDMMC_1BIT_FIX
+#if !defined(SDMMC_1BIT_FIX) && !defined(SDCARD_DEFER_INIT)
     initSDcard();
 #endif
 }
@@ -64,8 +64,10 @@ void SDCard::terminate()
 {
     iSD_->end();
 #ifdef BUILD_SDSPI
+#ifndef SDCARD_KEEP_SPI_BUS
     ispi_->end(); 
-#endif   
+#endif
+#endif
 }
 
 /// @brief Transfer settings from config file on a SD card to the device.

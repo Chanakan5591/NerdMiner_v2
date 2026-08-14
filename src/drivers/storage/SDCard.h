@@ -28,7 +28,7 @@
     #include <SPI.h>
     #include <SD.h>
 
-    #if !defined(NO_DISPLAY)
+    #if !defined(NO_DISPLAY) && !defined(M5FIRE_DISPLAY)
         #include "../lib/TFT_eSPI/User_Setup_Select.h"
     #endif
 
@@ -59,7 +59,7 @@ public:
     bool cardAvailable();
     bool cardBusy();
     void terminate(); 
-#ifdef SDMMC_1BIT_FIX
+#if defined(SDMMC_1BIT_FIX) || defined(SDCARD_DEFER_INIT)
     bool initSDcard();
 private:
 #else

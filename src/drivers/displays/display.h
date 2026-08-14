@@ -8,6 +8,7 @@ extern DisplayDriver *currentDisplayDriver;
 void initDisplay();
 void alternateScreenState();
 void alternateScreenRotation();
+void switchToPreviousScreen();
 void switchToNextScreen();
 void resetToFirstScreen();
 void drawLoadingScreen();
