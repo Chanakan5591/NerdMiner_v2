@@ -64,6 +64,7 @@ Every time an stratum job notification is received miner update its current work
 - LILYGO T-HMI ([Aliexpress link\*](https://s.click.aliexpress.com/e/_oFII4s2)) / Dev support: @cosmicpsyop
 - ESP32-C3 0.42 Inch OLED ([Aliexpress link\*](https://s.click.aliexpress.com/e/_oDmT4Id) / Dev support: @mrthiti / ⚡ wallet@thiti.dev)
 - ESP32-S3 0.42 Inch OLED ([Aliexpress link\*](https://s.click.aliexpress.com/e/_oFIMUoh) / Dev support: @mrthiti / ⚡ wallet@thiti.dev)
+- M5Stack FIRE v2.6/v2.7 ([Board Info](https://docs.m5stack.com/en/core/fire_v2.7))
 
 \*Affiliate links
 
@@ -178,12 +179,33 @@ With the USB-C port to the right:
 
 - One click > change screen.
 - Hold 5 seconds > top right button to **reset the configurations and reboot** your NerdMiner.
+
 - Hold and power up > enter **configuration mode** and edit current config via Wifi. You could change your settings or verify them.
 
 **BOTTOM BUTTON**
 
 - One Click > turn the screen off and on again
 - Double click > change orientation (default is USB-C to the right)
+
+#### M5Stack FIRE v2.6/v2.7:
+
+- **A** one click > previous screen.
+- **B** one click > turn the LCD off/on; mining and RGB status continue.
+- **B** double click > rotate the display 180 degrees.
+- **C** one click > next screen.
+- **C** hold 5 seconds > **reset configurations and statistics**, then reboot.
+- Hold **C** while powering on > edit saved configuration without clearing it.
+
+The FIRE target uses 2.4 GHz Wi-Fi. Its status strip reports the IP5306 battery
+level in 25% steps and shows whether the battery is charging. The ten RGB LEDs
+show yellow while configuration is required, pulse blue while connecting, and
+breathe green while hashing. FAT32 microSD `config.json` import uses the standard
+format above; power down before inserting or removing the card. A missing or
+invalid card is non-fatal and falls back to saved settings or the configuration
+portal.
+
+PlatformIO produces `M5Stack-FIRE_factory.bin` for a clean installation and
+`M5Stack-FIRE_firmware.bin` for application updates.
 
 #### Build video
 
