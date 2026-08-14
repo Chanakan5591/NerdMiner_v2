@@ -13,6 +13,9 @@
 #include "monitor.h"
 #include "drivers/displays/display.h"
 #include "drivers/storage/SDCard.h"
+#ifdef M5STACK_FIRE
+#include "drivers/devices/m5fireControls.h"
+#endif
 #include "ShaTests/nerdSHA_HWTest.h"
 #include "timeconst.h"
 
@@ -110,6 +113,10 @@ void setup()
 
   /******** INIT DISPLAY ************/
   initDisplay();
+
+#ifdef M5STACK_FIRE
+  m5fireControlsInit();
+#endif
   
   /******** PRINT INIT SCREEN *****/
   drawLoadingScreen();
@@ -119,7 +126,7 @@ void setup()
   mMonitor.NerdStatus = NM_waitingConfig;
   doLedStuff(0);
 
-#ifdef SDMMC_1BIT_FIX
+#if defined(SDMMC_1BIT_FIX) || defined(SDCARD_DEFER_INIT)
   SDCrd.initSDcard();
 #endif
 
@@ -203,6 +210,9 @@ void app_error_fault_handler(void *arg) {
 
 void loop() {
   // keep watching the push buttons:
+#ifdef M5STACK_FIRE
+  m5fireControlsUpdate();
+#else
   #ifdef PIN_BUTTON_1
     button1.tick();
   #endif
@@ -210,6 +220,7 @@ void loop() {
   #ifdef PIN_BUTTON_2
     button2.tick();
   #endif
+#endif
 
 #ifdef TOUCH_ENABLE
   touchHandler.isTouched();

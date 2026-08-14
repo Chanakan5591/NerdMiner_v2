@@ -265,6 +265,9 @@ void runStratumWorker(void *name) {
     if(!checkPoolConnection()){
       //If server is not reachable add random delay for connection retries
       //Generate value between 1 and 60 secs
+#ifdef M5STACK_FIRE
+      mMonitor.NerdStatus = NM_Connecting;
+#endif
       MiningJobStop(job_pool, s_submition_map);
       vTaskDelay(((1 + rand() % 60) * 1000) / portTICK_PERIOD_MS);
       continue;
@@ -419,6 +422,9 @@ void runStratumWorker(void *name) {
                                               #endif
                                             }
                                           }
+#ifdef M5STACK_FIRE
+                                          mMonitor.NerdStatus = NM_hashing;
+#endif
                                           #ifdef I2C_SLAVE
                                           //Nonce for nonce_pool starts from 0x10000000
                                           //For i2c slave we give nonces from 0x20000000, that is 0x10000000 nonces per slave

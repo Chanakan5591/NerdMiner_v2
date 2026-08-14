@@ -16,9 +16,12 @@
 #include "mining.h"
 #include "timeconst.h"
 
+#ifdef M5STACK_FIRE
+#include "drivers/devices/m5fireControls.h"
+#endif
+
 #include <ArduinoJson.h>
 #include <esp_flash.h>
-
 
 // Flag for saving data
 bool shouldSaveConfig = false;
@@ -158,6 +161,13 @@ void init_WifiManager()
         wm.setBreakAfterConfig(true); //Set to detect config edition and save
     }
 #endif
+
+#ifdef M5STACK_FIRE
+    if (m5fireConfigRequestedAtBoot()) {
+        forceConfig = true;
+        wm.setBreakAfterConfig(true);
+    }
+#endif
     // Explicitly set WiFi mode
     WiFi.mode(WIFI_STA);
 
@@ -243,7 +253,7 @@ void init_WifiManager()
   wm.addParameter(&time_text_box_num);
   wm.addParameter(&features_html);
   wm.addParameter(&save_stats_to_nvs);
-  #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB)
+  #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB) || defined(M5STACK_FIRE)
   char checkboxParams2[24] = "type=\"checkbox\"";
   if (Settings.invertColors)
   {
@@ -252,8 +262,12 @@ void init_WifiManager()
   WiFiManagerParameter invertColors("inverColors", "Invert Display Colors (if the colors looks weird)", "T", 2, checkboxParams2, WFM_LABEL_AFTER);
   wm.addParameter(&invertColors);
   #endif
-  #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB)
+  #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB) || defined(M5STACK_FIRE)
+    #ifdef M5STACK_FIRE
+    char brightnessConvValue[4];
+    #else
     char brightnessConvValue[2];
+    #endif
     sprintf(brightnessConvValue, "%d", Settings.Brightness);
     // Text box (Number) - 3 characters maximum
     WiFiManagerParameter brightness_text_box_num("Brightness", "Screen backlight Duty Cycle (0-255)", brightnessConvValue, 3);
@@ -266,8 +280,15 @@ void init_WifiManager()
         // Run if we need a configuration
         //No configuramos timeout al modulo
         wm.setConfigPortalBlocking(true); //Hacemos que el portal SI bloquee el firmware
+#ifdef M5STACK_FIRE
+        wm.setConfigPortalTimeout(0);
+#endif
         drawSetupScreen();
+#ifdef M5STACK_FIRE
+        mMonitor.NerdStatus = NM_waitingConfig;
+#else
         mMonitor.NerdStatus = NM_Connecting;
+#endif
         wm.startConfigPortal(apName, DEFAULT_WIFIPW);
 
         if (shouldSaveConfig)
@@ -281,10 +302,10 @@ void init_WifiManager()
             Settings.Timezone = atoi(time_text_box_num.getValue());
             //Serial.println(save_stats_to_nvs.getValue());
             Settings.saveStats = (strncmp(save_stats_to_nvs.getValue(), "T", 1) == 0);
-            #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB)
+            #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB) || defined(M5STACK_FIRE)
                 Settings.invertColors = (strncmp(invertColors.getValue(), "T", 1) == 0);
             #endif
-            #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB)
+            #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB) || defined(M5STACK_FIRE)
                 Settings.Brightness = atoi(brightness_text_box_num.getValue());
             #endif
             nvMem.saveConfig(&Settings);
@@ -314,10 +335,10 @@ void init_WifiManager()
                 Settings.Timezone = atoi(time_text_box_num.getValue());
                 // Serial.println(save_stats_to_nvs.getValue());
                 Settings.saveStats = (strncmp(save_stats_to_nvs.getValue(), "T", 1) == 0);
-                #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB)
+                #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB) || defined(M5STACK_FIRE)
                 Settings.invertColors = (strncmp(invertColors.getValue(), "T", 1) == 0);
                 #endif
-                #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB)
+                #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB) || defined(M5STACK_FIRE)
                 Settings.Brightness = atoi(brightness_text_box_num.getValue());
                 #endif
                 nvMem.saveConfig(&Settings);
@@ -364,13 +385,13 @@ void init_WifiManager()
         Serial.print("TimeZone fromUTC: ");
         Serial.println(Settings.Timezone);
 
-        #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB)
+        #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB) || defined(M5STACK_FIRE)
         Settings.invertColors = (strncmp(invertColors.getValue(), "T", 1) == 0);
         Serial.print("Invert Colors: ");
         Serial.println(Settings.invertColors);        
         #endif
 
-        #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB)
+        #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB) || defined(M5STACK_FIRE)
         Settings.Brightness = atoi(brightness_text_box_num.getValue());
         Serial.print("Brightness: ");
         Serial.println(Settings.Brightness);
@@ -406,7 +427,7 @@ void init_WifiManager()
     Serial.print("TimeZone fromUTC: ");
     Serial.println(Settings.Timezone);
 
-    #ifdef ESP32_2432S028R
+    #if defined(ESP32_2432S028R) || defined(M5STACK_FIRE)
     Settings.invertColors = (strncmp(invertColors.getValue(), "T", 1) == 0);
     Serial.print("Invert Colors: ");
     Serial.println(Settings.invertColors);
@@ -416,10 +437,10 @@ void init_WifiManager()
     if (shouldSaveConfig)
     {
         nvMem.saveConfig(&Settings);
-        #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB)
+        #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB) || defined(M5STACK_FIRE)
          if (Settings.invertColors) ESP.restart();                
         #endif
-        #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB)
+        #if defined(ESP32_2432S028R) || defined(ESP32_2432S028_2USB) || defined(M5STACK_FIRE)
         if (Settings.Brightness != 250) ESP.restart();
         #endif
     }

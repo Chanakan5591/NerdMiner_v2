@@ -8,6 +8,10 @@ DisplayDriver *currentDisplayDriver = &noDisplayDriver;
 DisplayDriver *currentDisplayDriver = &m5stackDisplayDriver;
 #endif
 
+#ifdef M5FIRE_DISPLAY
+DisplayDriver *currentDisplayDriver = &m5fireDisplayDriver;
+#endif
+
 #ifdef WT32_DISPLAY
 DisplayDriver *currentDisplayDriver = &wt32DisplayDriver;
 #endif
