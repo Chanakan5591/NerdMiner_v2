@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Post-build script for NerdMiner_v2 firmware merging
-Ported from merge_firmware_universal.js - detects ESP32 type from bootloader signature
-Generates factory (0x0) and update (0x10000) files automatically after build
+Post-build script for NerdMiner_v2 firmware merging.
+Uses PlatformIO's active upload manifest so every board keeps its configured
+flash offsets, and generates factory and application-update images.
 
 Usage: Add to platformio.ini environments:
 extra_scripts =
@@ -15,78 +15,6 @@ import subprocess
 from pathlib import Path
 
 Import("env")
-
-def detect_esp32_type(bootloader_path):
-    """Detect ESP32 type by analyzing bootloader signature - ported from JS version"""
-    try:
-        with open(bootloader_path, 'rb') as f:
-            bootloader_data = f.read()
-        
-        if len(bootloader_data) < 13:
-            print("Warning: Bootloader too small, defaulting to ESP32")
-            return 'ESP32'
-            
-        chip_id = bootloader_data[12]  # Chip ID at byte 12
-        size = len(bootloader_data)
-        
-        # Detect ESP32 type based on bootloader signature (from JS version)
-        if chip_id == 0x09 and size >= 15000:
-            return 'ESP32-S3'
-        elif chip_id == 0x05 and size >= 13000 and size < 14000:
-            return 'ESP32-C3'
-        elif chip_id == 0x02 and size >= 13000 and size < 15000:
-            return 'ESP32-S2'
-        elif chip_id == 0x00 and size >= 17000:
-            return 'ESP32'
-        else:
-            # Fallback: try to detect by size (from JS version)
-            if size >= 17000:
-                return 'ESP32'
-            elif size >= 15000:
-                return 'ESP32-S3'
-            elif size >= 13600:
-                return 'ESP32-S2'
-            elif size >= 13000:
-                return 'ESP32-C3'
-            else:
-                return 'ESP32'  # Default fallback
-                
-    except Exception as e:
-        print(f"Warning: Could not analyze bootloader ({e}), defaulting to ESP32")
-        return 'ESP32'
-
-def get_memory_layout(esp_type):
-    """Get memory addresses for each ESP32 variant - ported from JS version"""
-    if esp_type == 'ESP32-C3':
-        # ESP32-C3: Bootloader at 0x0000, no boot_app0
-        return {
-            'bootloader': 0x0000,
-            'partitions': 0x8000,
-            'firmware': 0x10000
-        }
-    elif esp_type == 'ESP32-S2':
-        # ESP32-S2: Bootloader at 0x1000, boot_app0 at 0xE000
-        return {
-            'bootloader': 0x1000,
-            'partitions': 0x8000,
-            'boot_app0': 0xE000,
-            'firmware': 0x10000
-        }
-    elif esp_type == 'ESP32-S3':
-        # ESP32-S3: Bootloader at 0x0000, no boot_app0
-        return {
-            'bootloader': 0x0000,
-            'partitions': 0x8000,
-            'firmware': 0x10000
-        }
-    else:
-        # ESP32 Classic: Bootloader at 0x1000, boot_app0 at 0xE000
-        return {
-            'bootloader': 0x1000,
-            'partitions': 0x8000,
-            'boot_app0': 0xE000,
-            'firmware': 0x10000
-        }
 
 def get_firmware_version():
     """Get firmware version from git"""
@@ -103,6 +31,62 @@ def get_firmware_version():
         pass
     return "dev"
 
+def parse_flash_size(value):
+    """Convert PlatformIO board flash-size values such as 4MB/16MB to bytes."""
+    if isinstance(value, int):
+        return value
+    if not value:
+        return 0
+
+    text = str(value).strip().upper()
+    multipliers = {
+        "KB": 1024,
+        "MB": 1024 * 1024,
+        "K": 1024,
+        "M": 1024 * 1024,
+    }
+    for suffix, multiplier in multipliers.items():
+        if text.endswith(suffix):
+            return int(float(text[:-len(suffix)])) * multiplier
+    return int(text, 0)
+
+def get_flash_capacity(env):
+    """Read the active board's flash capacity instead of assuming 4MB."""
+    candidates = [
+        env.GetProjectOption("board_upload.flash_size", None),
+        env.GetProjectOption("board_build.flash_size", None),
+        env.BoardConfig().get("upload.flash_size"),
+    ]
+    for value in candidates:
+        try:
+            capacity = parse_flash_size(value)
+            if capacity > 0:
+                return capacity
+        except (TypeError, ValueError):
+            pass
+    return 0x400000
+
+def parse_flash_address(env, value):
+    """Resolve a PlatformIO/SCons address value to an integer."""
+    if isinstance(value, int):
+        return value
+    return int(env.subst(str(value)), 0)
+
+def get_merge_images(env, firmware_file):
+    """Return the exact image list and offsets PlatformIO would upload."""
+    images = []
+    for index, (address, image_path) in enumerate(env.get("FLASH_EXTRA_IMAGES", [])):
+        path = Path(env.subst(str(image_path)))
+        label = path.stem or f"extra_image_{index}"
+        images.append((label, parse_flash_address(env, address), path))
+
+    app_offset = parse_flash_address(
+        env,
+        env.get("ESP32_APP_OFFSET", env.BoardConfig().get("upload.offset_address", "0x10000")),
+    )
+    images.append(("firmware", app_offset, firmware_file))
+    return images
+
 def create_merged_firmware(source, target, env):
     """Main function called after firmware build"""
     
@@ -115,9 +99,6 @@ def create_merged_firmware(source, target, env):
     print(f"\n🔨 Building firmware files for {env_name}...")
     
     # File paths in build directory
-    bootloader_file = build_dir / "bootloader.bin"
-    partitions_file = build_dir / "partitions.bin"
-    boot_app0_file = build_dir / "boot_app0.bin"
     firmware_file = build_dir / "firmware.bin"
     
     # Check if firmware exists
@@ -125,11 +106,8 @@ def create_merged_firmware(source, target, env):
         print(f"❌ Firmware file not found: {firmware_file}")
         return
     
-    # Auto-detect ESP32 type
-    esp_type = detect_esp32_type(bootloader_file) if bootloader_file.exists() else 'ESP32'
-    addresses = get_memory_layout(esp_type)
-    
-    print(f"📱 Detected: {esp_type} (bootloader at 0x{addresses['bootloader']:04X})")
+    mcu = env.BoardConfig().get("build.mcu", "unknown")
+    print(f"📱 Target MCU: {mcu}")
     
     # Output directory with version subfolder
     version_dir = project_dir / "firmware" / version
@@ -150,41 +128,29 @@ def create_merged_firmware(source, target, env):
     
     # 2. Create factory file (merged)
     try:
-        # Create merged binary - 4MB filled with 0xFF
-        merged_size = 0x400000  # 4MB
+        # Size the merge buffer from the selected board's flash manifest.
+        merged_size = get_flash_capacity(env)
+        print(f"   💾 flash capacity: {merged_size // (1024 * 1024)}MB")
         merged_data = bytearray([0xFF] * merged_size)
         max_address = 0
         
-        # Files to merge
-        files_to_merge = {
-            'bootloader': bootloader_file,
-            'partitions': partitions_file,
-            'firmware': firmware_file
-        }
-        
-        # Add boot_app0 for ESP32 Classic and S2
-        if 'boot_app0' in addresses:
-            files_to_merge['boot_app0'] = boot_app0_file
-        
-        # Merge files at their respective addresses
-        for file_type, file_path in files_to_merge.items():
-            if file_path.exists():
-                address = addresses[file_type]
-                with open(file_path, 'rb') as f:
-                    data = f.read()
-                
-                print(f"   📄 {file_type} at 0x{address:06X}: {len(data)} bytes")
-                
-                if address + len(data) <= merged_size:
-                    merged_data[address:address+len(data)] = data
-                    max_address = max(max_address, address + len(data))
-                else:
-                    print(f"⚠️  Warning: {file_type} too large, truncating")
-                    remaining = merged_size - address
-                    merged_data[address:address+remaining] = data[:remaining]
-                    max_address = merged_size
-            else:
-                print(f"⚠️  Warning: {file_type} not found: {file_path}")
+        # Merge the same images at the same offsets used by PlatformIO upload.
+        for file_type, address, file_path in get_merge_images(env, firmware_file):
+            if not file_path.exists():
+                raise FileNotFoundError(f"required {file_type} image not found: {file_path}")
+
+            with open(file_path, 'rb') as f:
+                data = f.read()
+
+            print(f"   📄 {file_type} at 0x{address:06X}: {len(data)} bytes")
+
+            if address + len(data) > merged_size:
+                raise ValueError(
+                    f"{file_type} ends at 0x{address + len(data):X}, "
+                    f"beyond {merged_size // (1024 * 1024)}MB flash capacity"
+                )
+            merged_data[address:address+len(data)] = data
+            max_address = max(max_address, address + len(data))
         
         # Find actual end of data (round up to 4K boundary)
         actual_end = ((max_address + 4095) // 4096) * 4096
@@ -197,6 +163,7 @@ def create_merged_firmware(source, target, env):
         
     except Exception as e:
         print(f"❌ Error creating factory file: {e}")
+        raise
 
 # Add post-build hook
 env.AddPostAction("$BUILD_DIR/firmware.bin", create_merged_firmware)

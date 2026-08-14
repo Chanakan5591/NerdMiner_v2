@@ -7,4 +7,5 @@
 NerdMinerLog.txt
 bin/0x10000_firmware.bin
 logs
+/firmware/
 boards/ESP32_wroom_guide.md
